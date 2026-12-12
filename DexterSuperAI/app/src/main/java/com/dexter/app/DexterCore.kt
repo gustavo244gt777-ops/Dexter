@@ -8,13 +8,18 @@ import android.util.Base64
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.room.*
 import com.google.crypto.tink.*
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.security.SecureRandom
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 private val Context.vaultStore by preferencesDataStore("dexter_secure_vault")
 
@@ -126,38 +131,67 @@ class SystemTelemetryMonitor(private val context: Context, scope: CoroutineScope
     }
 }
 
-@Entity(tableName = "conversations")
-data class ConversationEntity(@PrimaryKey val id: String, val title: String, val activeModelId: String, val isFavorite: Boolean = false, val updatedAt: Long = System.currentTimeMillis())
+@Serializable
+data class ConversationEntity(val id: String, val title: String, val activeModelId: String, val isFavorite: Boolean = false, val updatedAt: Long = System.currentTimeMillis())
 
-@Entity(
-    tableName = "messages",
-    foreignKeys = [ForeignKey(entity = ConversationEntity::class, parentColumns = ["id"], childColumns = ["conversationId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("conversationId")]
-)
+@Serializable
 data class MessageEntity(
-    @PrimaryKey val id: String, val conversationId: String, val role: String, val content: String,
+    val id: String, val conversationId: String, val role: String, val content: String,
     val modelId: String, val providerId: String, val isLocalExecution: Boolean, val latencyMs: Long = 0L,
     val isFavorite: Boolean = false, val timestamp: Long = System.currentTimeMillis()
 )
 
-@Entity(tableName = "ai_providers")
+@Serializable
 data class ProviderConfigEntity(
-    @PrimaryKey val id: String, val displayName: String, val baseUrl: String,
+    val id: String, val displayName: String, val baseUrl: String,
     val apiFormat: String, val isLocalProvider: Boolean, val defaultModelId: String
 )
 
-@Dao
-interface DexterDao {
-    @Query("SELECT * FROM conversations ORDER BY updatedAt DESC") fun observeConversations(): Flow<List<ConversationEntity>>
-    @Query("SELECT COUNT(*) FROM conversations") fun observeConversationCount(): Flow<Int>
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertConversation(conv: ConversationEntity)
-    @Query("SELECT * FROM messages WHERE conversationId = :cid ORDER BY timestamp ASC") fun observeMessages(cid: String): Flow<List<MessageEntity>>
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertMessage(msg: MessageEntity)
-    @Query("UPDATE messages SET isFavorite = :fav WHERE id = :id") suspend fun setMessageFavorite(id: String, fav: Boolean)
-    @Query("SELECT * FROM ai_providers") fun observeProviders(): Flow<List<ProviderConfigEntity>>
-    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertProvider(provider: ProviderConfigEntity)
-    @Query("DELETE FROM conversations") suspend fun clearAllConversations()
+/** Small local JSON store. API keys remain in CryptoVault, separate from chat history. */
+class DexterDao(context: Context) {
+    private val preferences = context.applicationContext.getSharedPreferences("dexter_local_data", Context.MODE_PRIVATE)
+    private val lock = Any()
+    private val json = Json { ignoreUnknownKeys = true }
+    private val _conversations = MutableStateFlow(loadRows<ConversationEntity>("conversations"))
+    private val _messages = MutableStateFlow(loadRows<MessageEntity>("messages"))
+    private val _providers = MutableStateFlow(loadRows<ProviderConfigEntity>("providers"))
+
+    fun observeConversations(): Flow<List<ConversationEntity>> = _conversations
+    fun observeConversationCount(): Flow<Int> = _conversations.map { it.size }
+    fun observeMessages(cid: String): Flow<List<MessageEntity>> = _messages.map { rows -> rows.filter { it.conversationId == cid }.sortedBy { it.timestamp } }
+    fun observeProviders(): Flow<List<ProviderConfigEntity>> = _providers
+
+    suspend fun upsertConversation(conv: ConversationEntity) = synchronized(lock) {
+        val rows = (_conversations.value.filterNot { it.id == conv.id } + conv).sortedByDescending { it.updatedAt }
+        saveRows("conversations", rows); _conversations.value = rows
+    }
+    suspend fun insertMessage(msg: MessageEntity) = synchronized(lock) {
+        val rows = (_messages.value.filterNot { it.id == msg.id } + msg).sortedBy { it.timestamp }
+        saveRows("messages", rows); _messages.value = rows
+    }
+    suspend fun setMessageFavorite(id: String, fav: Boolean) = synchronized(lock) {
+        val rows = _messages.value.map { if (it.id == id) it.copy(isFavorite = fav) else it }
+        saveRows("messages", rows); _messages.value = rows
+    }
+    suspend fun upsertProvider(provider: ProviderConfigEntity) = synchronized(lock) {
+        val rows = (_providers.value.filterNot { it.id == provider.id } + provider).sortedBy { it.displayName }
+        saveRows("providers", rows); _providers.value = rows
+    }
+    suspend fun clearAllConversations() = synchronized(lock) {
+        saveRows("conversations", emptyList<ConversationEntity>()); _conversations.value = emptyList()
+        saveRows("messages", emptyList<MessageEntity>()); _messages.value = emptyList()
+    }
+
+    private inline fun <reified T> loadRows(key: String): List<T> = runCatching {
+        preferences.getString(key, null)?.let { json.decodeFromString(ListSerializer(serializer<T>()), it) } ?: emptyList()
+    }.getOrDefault(emptyList())
+
+    private inline fun <reified T> saveRows(key: String, rows: List<T>) {
+        preferences.edit().putString(key, json.encodeToString(ListSerializer(serializer<T>()), rows)).apply()
+    }
 }
 
-@Database(entities = [ConversationEntity::class, MessageEntity::class, ProviderConfigEntity::class], version = 1, exportSchema = false)
-abstract class DexterDatabase : RoomDatabase() { abstract fun dexterDao(): DexterDao }
+class DexterDatabase(context: Context) {
+    private val dao = DexterDao(context)
+    fun dexterDao(): DexterDao = dao
+}

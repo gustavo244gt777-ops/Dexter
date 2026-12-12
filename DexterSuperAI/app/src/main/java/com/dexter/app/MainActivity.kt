@@ -24,7 +24,6 @@ import androidx.glance.layout.*
 import androidx.glance.text.*
 import androidx.glance.unit.ColorProvider
 import androidx.lifecycle.*
-import androidx.room.Room
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.map
@@ -36,7 +35,7 @@ class DexterApplication : Application() {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val vault by lazy { CryptoVault(this) }
     val httpClient by lazy { DexterHttpClientFactory.create() }
-    val database by lazy { Room.databaseBuilder(this, DexterDatabase::class.java, "dexter.db").build() }
+    val database by lazy { DexterDatabase(this) }
     val orchestrator by lazy { DexterOrchestrator(vault, httpClient) }
     val telemetryMonitor by lazy { SystemTelemetryMonitor(this, appScope) }
     override fun onCreate() {
