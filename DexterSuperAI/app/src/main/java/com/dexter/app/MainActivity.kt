@@ -21,7 +21,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.glance.*
 import androidx.glance.appwidget.*
 import androidx.glance.layout.*
-import androidx.glance.text.*
+import androidx.glance.text.Text as GlanceText
+import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import androidx.lifecycle.*
 import coil3.compose.AsyncImage
@@ -50,8 +51,8 @@ class DexterStatusWidget : GlanceAppWidget() {
         val s = ServerStateRegistry.status.value
         provideContent {
             androidx.glance.layout.Column(GlanceModifier.fillMaxSize().background(Color(0xFF050508)).padding(12.dp)) {
-                Text("DEXTER CORE", style = TextStyle(color = ColorProvider(Color(0xFF00F0FF))))
-                Text(if (s.isRunning) "ONLINE (${s.port})" else "STANDBY", style = TextStyle(color = ColorProvider(if (s.isRunning) Color(0xFF00F0FF) else Color(0xFFFF003C))))
+                GlanceText("DEXTER CORE", style = TextStyle(color = ColorProvider(Color(0xFF00F0FF))))
+                GlanceText(if (s.isRunning) "ONLINE (${s.port})" else "STANDBY", style = TextStyle(color = ColorProvider(if (s.isRunning) Color(0xFF00F0FF) else Color(0xFFFF003C))))
             }
         }
     }
