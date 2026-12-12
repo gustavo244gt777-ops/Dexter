@@ -24,7 +24,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -96,7 +96,13 @@ fun DashboardScreen(server: ServerStatusSnapshot, tel: DeviceTelemetry, net: Net
             permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else DexterServerService.start(ctx)
     }
 
-    LazyVerticalGrid(GridCells.Adaptive(310.dp), Modifier.fillMaxSize(), PaddingValues(16.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp)) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(310.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Column {

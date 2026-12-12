@@ -100,7 +100,7 @@ class SystemTelemetryMonitor(private val context: Context, scope: CoroutineScope
     private fun updateNet(nc: NetworkCapabilities) {
         val online = nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         val sat = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && nc.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE)
-        val constrained = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && !nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)
+        val constrained = nc.linkDownstreamBandwidthKbps in 1..4_999
         val tr = when {
             !online -> ConnectionTransport.OFFLINE
             sat -> ConnectionTransport.SATELLITE
