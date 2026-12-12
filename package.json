@@ -1,0 +1,1 @@
+{"name":"dexter-ai","version":"1.0.0","private":true,"description":"Dexter — assistente de IA em português","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
