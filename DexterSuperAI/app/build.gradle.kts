@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.google.devtools.ksp")
+    id("org.jetbrains.kotlin.kapt")
 }
 android {
     namespace = "com.dexter.app"
@@ -36,7 +36,7 @@ dependencies {
     implementation("io.ktor:ktor-serialization-kotlinx-json:$ktor")
     implementation("androidx.room:room-runtime:$room")
     implementation("androidx.room:room-ktx:$room")
-    ksp("androidx.room:room-compiler:$room")
+    kapt("androidx.room:room-compiler:$room")
     implementation("androidx.datastore:datastore-preferences:1.1.4")
     implementation("com.google.crypto.tink:tink-android:1.16.0")
     implementation("androidx.glance:glance-appwidget:1.1.1")
